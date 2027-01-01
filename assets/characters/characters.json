@@ -36,14 +36,70 @@
   "height": 2.306,
   "rig": true,
   "holds": true,
+  "chest": [
+   0.0,
+   0.43,
+   0.2517
+  ],
+  "chestSize": 0.15,
+  "bodyBase": "#F8D2BC",
+  "bodyOwn": "#FFD3B4",
+  "neck": [
+   0.0,
+   0.86,
+   0.0
+  ],
+  "neckR": 0.2,
+  "wrist": {
+   "bone": "Arm_L",
+   "pos": [
+    0.243,
+    0.633,
+    0.3
+   ],
+   "dir": [
+    -0.1,
+    0.0,
+    0.995
+   ],
+   "r": 0.1
+  },
   "tris": 48399,
-  "kb": 175
+  "kb": 174
  },
  "crystal": {
   "height": 2.124,
   "rig": true,
   "holds": false,
   "holdArm": "Arm_L",
+  "chest": [
+   0.0,
+   0.4,
+   0.2567
+  ],
+  "chestSize": 0.17,
+  "bodyBase": "#CCC3DE",
+  "bodyOwn": "#D9C8F2",
+  "neck": [
+   0.0,
+   0.69,
+   0.0
+  ],
+  "neckR": 0.165,
+  "wrist": {
+   "bone": "Arm_R",
+   "pos": [
+    -0.2462,
+    0.4565,
+    0.0731
+   ],
+   "dir": [
+    -0.3911,
+    -0.9006,
+    0.1896
+   ],
+   "r": 0.075
+  },
   "tris": 36968,
   "kb": 176
  },
@@ -88,6 +144,37 @@
   "height": 2.303,
   "rig": true,
   "holds": false,
+  "chest": [
+   0.0,
+   0.61,
+   0.2649
+  ],
+  "chestSize": 0.2,
+  "mark": true,
+  "symbolOwn": "star",
+  "bodyBase": "#CBD6EC",
+  "bodyOwn": "#C5DAFB",
+  "bodySoft": 0.6,
+  "neck": [
+   0.0,
+   0.77,
+   0.0
+  ],
+  "neckR": 0.2,
+  "wrist": {
+   "bone": "Arm_L",
+   "pos": [
+    0.3403,
+    0.6541,
+    0.015
+   ],
+   "dir": [
+    0.8905,
+    -0.4493,
+    0.0722
+   ],
+   "r": 0.122
+  },
   "tris": 37398,
   "kb": 179
  },
