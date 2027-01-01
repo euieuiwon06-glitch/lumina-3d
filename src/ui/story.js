@@ -53,9 +53,9 @@ export function createTitle(root, actions) {
   confirmBox.hidden = true;
   // 배경: 포스터(항상 깔림) 위에 타이틀 반복 영상, 그 위에 첫 진입 오프닝 영상.
   // 오프닝 마지막 프레임 = 반복 영상 첫 프레임이라, 반복 영상이 실제로 재생되기 시작한 뒤 오프닝을 치워 검은 화면이 없다
-  const poster = assetUrl('ui/title_poster.png');
-  const loopVideo = h('video', { class: 'title-video', src: assetUrl('ui/title_loop.mp4'), poster, muted: true, loop: true, playsInline: true, preload: 'auto', 'aria-hidden': 'true' });
-  const openingVideo = h('video', { class: 'title-video is-opening', src: assetUrl('ui/opening.mp4'), muted: true, playsInline: true, preload: 'auto', 'aria-hidden': 'true' });
+  const poster = assetUrl('ui/title_poster.png?v=3');
+  const loopVideo = h('video', { class: 'title-video', src: assetUrl('ui/title_loop.mp4?v=3'), poster, muted: true, loop: true, playsInline: true, preload: 'auto', 'aria-hidden': 'true' });
+  const openingVideo = h('video', { class: 'title-video is-opening', src: assetUrl('ui/opening.mp4?v=3'), muted: true, playsInline: true, preload: 'auto', 'aria-hidden': 'true' });
   for (const v of [loopVideo, openingVideo]) {
     // 속성만으로는 자동재생 음소거가 보장되지 않는 브라우저가 있어 속성값으로도 둔다
     v.muted = true;
