@@ -278,6 +278,28 @@
   align-items: center;
   gap: 8px;
 }
+/* 기본형: 다섯 모습을 그림 카드로 한 줄에 */
+.creator-base .creator-options {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+.creator-base .creator-chip {
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  border-radius: 22px;
+}
+.creator-base .portrait {
+  width: 100%;
+  height: 84px;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  box-shadow: none;
+}
 .creator-sw {
   width: 20px;
   height: 20px;

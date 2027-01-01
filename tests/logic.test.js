@@ -167,3 +167,21 @@ test('결정의 노래(선택형): 실패 위치 표시 후 성공', () => {
   for (const c of [0, 2, 1, 2]) p = pressSong(p, c);
   assert.equal(p.status, 'success');
 });
+
+test('내 모습 만들기: 재모델링한 다섯 기본형이 모두 저장되고 모델·초상·색이 있다', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { BASES, BODY_COLORS, SYMBOLS } = await import('../src/game/catalog.js');
+  const dir = new URL('../public/assets/', import.meta.url);
+  const meta = JSON.parse(readFileSync(new URL('characters/characters.json', dir), 'utf8'));
+  assert.deepEqual(BASES.map((b) => b.model).sort(), ['cloud', 'crystal', 'flame', 'flower', 'vine']);
+  for (const b of BASES) {
+    const s = run(createInitialState(), { type: 'setProfile', profile: { base: b.id, body: b.body ?? 'cream', symbol: b.symbol ?? 'drop' }, confirm: true });
+    assert.equal(s.profile.base, b.id);
+    const m = meta[b.model];
+    assert.ok(m.chest && m.neck && m.wrist, `${b.model}: 심볼·목도리·팔찌 자리`);
+    assert.equal(m.symbolOwn ?? 'drop', b.symbol ?? 'drop');
+    assert.ok(SYMBOLS.some((x) => x.id === (b.symbol ?? 'drop')));
+    if (b.body) assert.equal(BODY_COLORS.find((c) => c.id === b.body).hex, m.bodyOwn, `${b.model}: 원래 몸 색`);
+    assert.ok(existsSync(new URL(`characters/${b.model}.glb`, dir)) && existsSync(new URL(`portraits/${b.model}.png`, dir)));
+  }
+});

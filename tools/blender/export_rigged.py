@@ -128,8 +128,10 @@ for o in parts:
         if s is not None:
             base = base + (1 - base) * s[:, None]
             emit = s[:, None] * lin(255, 246, 238) * .7
+        tint = 1 - np.clip((base[:, 1] - np.maximum(base[:, 0], base[:, 2])) / .1, 0, 1)  # 초록 장갑·신발은 몸 색을 바꿔도 그대로
         if nm == 'Seed':
             emit = np.tile(lin(255, 214, 160) * .5, (n, 1))
+            tint = -np.ones(n)                                   # 씨앗 = 가슴 빛 색을 따름
         # 씨앗 점광원이 비추는 손·가슴·턱: 게임에는 그 빛이 없으므로 거리로 미리 입힌다
         c = np.array([v.co for v in o.data.vertices])
         no = np.array([v.normal for v in o.data.vertices])
@@ -246,8 +248,30 @@ if cid == 'flame':
     meta.update(chest=three((0, f[:, 1].min(), 212 * S)), chestSize=round(.22, 3), neck=three((0, 0, 318 * S)), neckR=round(118 * S, 4),
                 wrist=dict(bone='Arm_L', pos=three(w_), dir=three((B - A).normalized()), r=round(44 * S, 4)))
 
+# 내 모습 만들기에서 쓰는 값: bodyOwn = 원래 모습인 몸 색, bodyBase = 다른 색을 고를 때의 기준색, bodySoft = 물들이는 세기(그라데이션이 큰 구름은 약하게), symbolOwn = 원래 가슴에 있는 심볼
+def bone_at(name, k):
+    b = rig.data.bones[f'{name}']
+    return b.head_local.lerp(b.tail_local, k), (b.tail_local - b.head_local).normalized()
+
+
+def front(z):                                                    # 몸통 앞면 가운데
+    v = np.array([q.co for q in bpy.data.objects['Torso'].data.vertices])
+    return three((0, v[(np.abs(v[:, 0]) < .06) & (np.abs(v[:, 2] - z) < .05)][:, 1].min(), z))
+
+
+def wrist(bone, k, r):
+    p, d = bone_at(bone, k)
+    return dict(bone=bone, pos=three(p), dir=three(d), r=r)
+
+
+if cid == 'flower':                                              # 가슴은 씨앗과 손에 가려, 심볼은 그 아래 배에 둔다
+    meta.update(chest=front(.43), chestSize=.15, bodyBase='#F8D2BC', bodyOwn='#FFD3B4', neck=three((0, 0, .86)), neckR=.2, 
+                wrist=dict(bone='Arm_L', pos=three((.243, -.30, .633)), dir=three((-.1, -.995, 0)), r=.1))   # 소매 끝
 if cid == 'crystal':
     meta.update(holdArm='Arm_L')                                 # 수정을 든 팔은 흔들지 않는다
+    meta.update(chest=front(.40), chestSize=.17, bodyBase='#CCC3DE', bodyOwn='#D9C8F2', neck=three((0, 0, .69)), neckR=.165, wrist=wrist('Arm_R', .68, .075))
+if cid == 'cloud':
+    meta.update(chest=front(.61), chestSize=.2, mark=True, symbolOwn='star', bodyBase='#CBD6EC', bodyOwn='#C5DAFB', bodySoft=.6, neck=three((0, 0, .77)), neckR=.2, wrist=wrist('Arm_L', .58, .122))
 
 if cid == 'vine':
     S = 2.30 / 1713                                              # build_vine.py의 단위

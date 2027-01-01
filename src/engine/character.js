@@ -29,7 +29,7 @@ function rigMaterial(src) {
       .replace('#include <common>', '#include <common>\nvarying vec2 vLumi;\nuniform vec3 uBody;\nuniform vec3 uChest;\nuniform float uChestOn;\nuniform float uHideMark;')
       .replace(
         '#include <color_fragment>',
-        `if (uHideMark > 0.5 && vLumi.x < 0.02) discard; // 다른 심볼을 고르면 가슴의 8자 빛을 감춘다
+        `if (uHideMark > 0.5 && vLumi.x < 0.02) discard; // 다른 심볼을 고르면 원래 가슴 빛(8자·별)을 감춘다
         vec3 lumiBase = vColor.rgb;
         float lumiTint = vLumi.x * 2.0 - 1.0;
         lumiBase = mix(lumiBase, lumiBase * uBody, max(lumiTint, 0.0));
@@ -250,23 +250,24 @@ export class Character {
   /** 뼈대 캐릭터의 색·심볼·장식 */
   applyRigProfile({ body, chest, chestHex, symbol, accessory }) {
     const { meta } = this;
-    // 몸이 원래 크림색이 아닌 캐릭터(덩굴)는 제 바탕색을 기준으로 물들이고, 제 색을 고르면 원래 모습 그대로 둔다
+    const ownSymbol = meta.symbolOwn ?? 'drop'; // 원래 가슴에 있는 빛이 곧 심볼(구름은 별, 나머지는 물방울)
+    // 몸이 원래 크림색이 아닌 캐릭터는 제 바탕색을 기준으로 물들이고, 제 색을 고르면 원래 모습 그대로 둔다
     const from = meta.bodyBase ? new THREE.Color(meta.bodyBase) : DEFAULT_BODY;
     const ratio = meta.bodyOwn && body.equals(new THREE.Color(meta.bodyOwn)) ? new THREE.Color(1, 1, 1) : new THREE.Color(body.r / from.r, body.g / from.g, body.b / from.b);
+    if (meta.bodySoft) ratio.lerp(new THREE.Color(1, 1, 1), 1 - meta.bodySoft); // 그라데이션이 큰 구름은 은은하게만 물들인다
     this.model.traverse((o) => {
       const u = o.material?.userData?.lumi;
       if (!u) return;
       u.uBody.value.copy(ratio);
       u.uChest.value.copy(chest);
-      u.uHideMark.value = meta.mark && symbol && symbol !== 'drop' ? 1 : 0;
+      u.uHideMark.value = meta.mark && symbol && symbol !== ownSymbol ? 1 : 0;
       u.uChestOn.value = chestHex.toUpperCase() === DEFAULT_CHEST ? 0 : 1; // 기본 살구빛이면 원래 불꽃색
     });
     const add = (o, parent = this.model) => {
       parent.add(o);
       this.decor.push(o);
     };
-    // 물방울은 가슴의 빛 자체가 심볼이다
-    if (meta.chest && symbol && symbol !== 'drop') this.addSymbol(symbol, chest, meta.chestSize, new THREE.Vector3(meta.chest[0], meta.chest[1], meta.chest[2] + 0.015));
+    if (meta.chest && symbol && symbol !== ownSymbol) this.addSymbol(symbol, chest, meta.chestSize, new THREE.Vector3(meta.chest[0], meta.chest[1], meta.chest[2] + 0.015));
     if (meta.neck && (accessory === 'scarf' || accessory === 'petalScarf')) this.addScarf(accessory, new THREE.Vector3(...meta.neck), meta.neckR);
     if (meta.wrist && accessory === 'bracelet') {
       const { bone, pos, dir, r } = meta.wrist;

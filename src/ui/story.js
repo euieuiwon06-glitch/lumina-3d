@@ -3,7 +3,7 @@
 import { ACCESSORIES, BASES, BODY_COLORS, CHEST_COLORS, COLORS, FORMS, ROUTES, SYMBOLS, byId, cleanName, lightName } from '../game/catalog.js';
 import { glowAt, offsetFromPeak } from '../game/tuning.js';
 import { assetUrl } from './assets.js';
-import { artIcon, h, icon, trapFocus } from './dom.js';
+import { artIcon, h, icon, portrait, trapFocus } from './dom.js';
 
 function modalLayer(root, cls, labelledby) {
   const box = h('section', { class: `story-card ${cls}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': labelledby });
@@ -223,7 +223,7 @@ export function createCreator(root, actions) {
       return { it, b };
     });
     groups[key] = buttons;
-    return h('div', { class: 'creator-section' }, h('h3', {}, title), row);
+    return h('div', { class: `creator-section creator-${key}` }, h('h3', {}, title), row);
   };
   const swatch = (hex) => h('span', { class: 'creator-sw', style: { '--sw': hex }, 'aria-hidden': 'true' });
   const nameInput = h('input', { class: 'creator-name', id: 'creatorName', maxlength: '12', autocomplete: 'off', onInput: (e) => actions.pick('name', e.target.value) });
@@ -242,7 +242,7 @@ export function createCreator(root, actions) {
       { class: 'creator-form' },
       h('p', { class: 'qm-eyebrow' }, '작은 빛으로 태어나기'),
       title,
-      section('base', '기본형', BASES, (b) => [b.label]),
+      section('base', '기본형', BASES, (b) => [portrait(b.model), b.label]),
       section('body', '몸 색', BODY_COLORS, (c) => [swatch(c.hex), c.label]),
       section('chest', '가슴 빛', CHEST_COLORS, (c) => [swatch(c.hex), c.label]),
       section('symbol', '심볼', SYMBOLS, (s) => [s.label]),

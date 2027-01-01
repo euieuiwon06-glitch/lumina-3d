@@ -89,11 +89,13 @@ export const REPLY_SPOTS = [
 
 // ------------------------------------------------------------------ 내 모습 만들기
 
-/** 기본형: 능력 차이 없음. model은 루미 모델, body는 그 모델의 원래 몸 색(없으면 크림) */
+/** 기본형: 능력 차이 없음. model은 루미 모델, body·symbol은 그 모델의 원래 몸 색·심볼(없으면 크림·물방울) */
 export const BASES = [
   { id: 'ember', label: '불씨형', model: 'flame', desc: '둥근 머리 위 작은 불꽃이 숨 쉬듯 부풀어요' },
+  { id: 'petal', label: '꽃잎형', model: 'flower', body: 'apricot', desc: '다섯 꽃잎 아래 빛나는 씨앗을 품고 있어요' },
+  { id: 'crystal', label: '결정형', model: 'crystal', body: 'lilac', desc: '부드러운 결정 머리, 손끝에는 작은 수정이 떠 있어요' },
   { id: 'sprout', label: '새싹형', model: 'vine', body: 'mint', desc: '머리 위 말린 새싹이 천천히 흔들려요' },
-  { id: 'crystal', label: '결정형', model: 'hexa', desc: '부드러운 결정 머리 속 빛이 은은하게 반짝여요' },
+  { id: 'cloud', label: '구름형', model: 'cloud', body: 'sky', symbol: 'star', desc: '폭신한 구름 머리, 가슴에는 작은 별이 반짝여요' },
 ];
 
 export const BODY_COLORS = [
