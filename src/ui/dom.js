@@ -1,4 +1,4 @@
-import { assetUrl } from './assets.js';
+import { assetUrl, CHAR_V } from './assets.js';
 
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -65,7 +65,7 @@ export function artIcon(id, alt = '') {
 }
 
 export function portrait(sprite) {
-  return h('span', { class: 'portrait', style: { backgroundImage: `url("${assetUrl(`portraits/${sprite}.png`)}")` }, 'aria-hidden': 'true' });
+  return h('span', { class: 'portrait', style: { backgroundImage: `url("${assetUrl(`portraits/${sprite}.png${CHAR_V}`)}")` }, 'aria-hidden': 'true' });
 }
 
 /** 모달 포커스 가두기. 반환 함수로 해제하고 원래 요소로 포커스를 돌린다. */

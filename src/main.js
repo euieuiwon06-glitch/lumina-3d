@@ -25,7 +25,7 @@ import { GIVER_NAMES, QUESTS, carriedLights, isDestination, lightAt } from './ga
 import { NPCS, SCENE_INFO, npcsInScene } from './game/scenes.js';
 import { LEGACY_KEYS, LINKS, SAVE_KEY, SCENES, availableRoutes, canDepart, createInitialState, isDiscovered, lightInHand, loadState, reduce, replyReady, saveState, slotAvailability } from './game/state.js';
 import { autoTune, createTuning, glowAt, press as tunePressLogic, start as tuneStart } from './game/tuning.js';
-import { assetUrl } from './ui/assets.js';
+import { assetUrl, CHAR_V } from './ui/assets.js';
 import { createHud } from './ui/hud.js';
 import { createFader, createToast } from './ui/overlays.js';
 import { createBubble, createCraftPanel, createPrompt, createPuzzlePanel, createSlotPanel, createUsePanel } from './ui/panels.js';
@@ -189,7 +189,7 @@ async function boot() {
   const portraitFor = (id) => {
     if (id === 'player') return portraits.player;
     const model = NPCS[id]?.model;
-    return model ? assetUrl(`portraits/${model}.png`) : null;
+    return model ? assetUrl(`portraits/${model}.png${CHAR_V}`) : null;
   };
   const profileLook = (p = state.profile) => ({
     bodyHex: byId(BODY_COLORS, p.body).hex,

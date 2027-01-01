@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
+import { CHAR_V } from '../ui/assets.js';
 import { BASE, gltfLoader } from './world.js';
 
 export const CHARACTER_IDS = ['flame', 'flower', 'crystal', 'vine', 'cloud', 'hexa'];
@@ -44,10 +45,10 @@ function rigMaterial(src) {
 }
 
 export async function loadCharacters(ids = CHARACTER_IDS) {
-  const meta = await fetch(`${BASE}characters/characters.json`).then((r) => r.json());
+  const meta = await fetch(`${BASE}characters/characters.json${CHAR_V}`).then((r) => r.json());
   await Promise.all(
     ids.map(async (id) => {
-      const gltf = await gltfLoader.loadAsync(`${BASE}characters/${id}.glb`);
+      const gltf = await gltfLoader.loadAsync(`${BASE}characters/${id}.glb${CHAR_V}`);
       // 캐릭터모델링.blend는 Standard 뷰로 색을 잡았다 → AgX를 거치지 않게 해 원래 크림·파스텔 색을 지킨다
       gltf.scene.traverse((o) => {
         if (!o.isMesh) return;
