@@ -48,8 +48,8 @@ const flags = argv.filter((a) => a.startsWith('--') && a !== '--characters');
 let ok = true;
 if (argv.includes('--characters')) {
   ok = run(path.join(visual, '블렌더/캐릭터모델링.blend'), 'export_characters.py', [path.join(root, 'public/assets/characters')]);
-  // flame·flower·crystal은 재모델링한 뼈대 버전으로 덮어쓴다
-  for (const [id, file] of [['flame', '메인캐릭터_루미_v2/lumi_v2.blend'], ['flower', '캐릭터_꽃_루미_v2/flower_v2.blend'], ['crystal', '캐릭터_크리스탈_루미_v2/crystal_v2.blend']]) {
+  // flame·flower·crystal·cloud는 재모델링한 뼈대 버전으로 덮어쓴다
+  for (const [id, file] of [['flame', '메인캐릭터_루미_v2/lumi_v2.blend'], ['flower', '캐릭터_꽃_루미_v2/flower_v2.blend'], ['crystal', '캐릭터_크리스탈_루미_v2/crystal_v2.blend'], ['cloud', '캐릭터_구름_루미_v2/cloud_v2.blend']]) {
     ok = run(path.join(visual, file), 'export_rigged.py', [id, path.join(root, 'public/assets/characters')]) && ok;
   }
 } else {

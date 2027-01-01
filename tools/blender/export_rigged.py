@@ -2,6 +2,7 @@
 #   blender -b lumi_v2.blend   --python export_rigged.py -- flame  <characters 폴더> [초상.png 가로 세로]
 #   blender -b flower_v2.blend --python export_rigged.py -- flower <characters 폴더> [초상.png 가로 세로]
 #   blender -b crystal_v2.blend --python export_rigged.py -- crystal <characters 폴더> [초상.png 가로 세로]
+#   blender -b cloud_v2.blend  --python export_rigged.py -- cloud  <characters 폴더> [초상.png 가로 세로]
 # 게임 재질은 정점 값으로 만든다(텍스처 없음):
 #   COLOR_0 = 바탕색,  UV.x = 물들임 표시(1 몸 / 0.5 고정 / 0 가슴 빛·불꽃),  UV.y = 스스로 빛나는 정도
 # 원본 .blend는 저장하지 않는다.
@@ -61,6 +62,8 @@ TRIS = {  # 파츠별 삼각형 상한
 }
 if cid == 'crystal':
     TRIS = {'Head': 14000, 'Torso': 6000, 'Sash': 5000, 'Arm': 3000, 'EyeShine': 300, 'EyeGlint': 300, 'Eye': 1400, 'Mouth': 400, 'Gem': 1568}
+if cid == 'cloud':
+    TRIS = {'Head': 14000, 'Torso': 6000, 'Arm': 2400, 'Leg': 1800, 'Star': 5000, 'Eye': 1800, 'Mouth': 400}
 
 
 def attr(o, name):
@@ -144,6 +147,21 @@ for o in parts:
             tint, emit = -np.ones(n), base * .95
         elif nm.startswith(('EyeShine', 'EyeGlint')):
             emit = base * .8
+    elif cid == 'cloud':
+        v = o.data.attributes.get('Col')                         # 그라데이션·볼터치·별빛 번짐이 정점 색에 이미 들어 있다
+        if v:
+            c = np.empty(n * 4, np.float32)
+            v.data.foreach_get('color', c)
+            base = c.reshape(-1, 4)[:, :3].astype(float)
+            emit = base * attr(o, 'Glow')[:, None]
+        if nm == 'Head' or nm.startswith(('Arm', 'Leg')):        # 게임은 아래를 향한 면이 어두워 크림색·볼터치가 탁해진다 → 아래쪽만 띄운다
+            z = np.array([q.co.z for q in o.data.vertices])
+            k = np.clip((1.5 - z) / .6, 0, 1) if nm == 'Head' else np.full(n, .5)
+            emit = emit + base * (.34 * k * k * (3 - 2 * k))[:, None]
+        if nm == 'Head':
+            tint = 1 - np.clip((base[:, 0] - base[:, 1] - .2) * 3, 0, 1)  # 볼터치 = 고정
+        elif nm == 'Star':
+            tint = -np.ones(n)
     if 'Eye' in nm or 'Mouth' in nm:
         tint = np.zeros(n)
     # 빛을 '바탕색 × 세기'로 환산하고, 색이 다른 나머지는 바탕색에 더한다

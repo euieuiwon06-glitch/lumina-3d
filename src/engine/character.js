@@ -1,4 +1,4 @@
-// 루미 6종. 세 종은 캐릭터모델링.blend의 파츠(팔·다리 회전축)를, 재모델링한 flame·flower·crystal은 뼈대를 움직여 걷기·인사를 연출한다.
+// 루미 6종. 두 종은 캐릭터모델링.blend의 파츠(팔·다리 회전축)를, 재모델링한 flame·flower·crystal·cloud는 뼈대를 움직여 걷기·인사를 연출한다.
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 

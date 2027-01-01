@@ -80,34 +80,11 @@
   "kb": 105
  },
  "cloud": {
-  "height": 2.045,
-  "parts": [
-   "cloud__Eye_R",
-   "cloud__Eye_L",
-   "cloud__Torso",
-   "cloud__Leg_R",
-   "cloud__Foot_R",
-   "cloud__Leg_L",
-   "cloud__Foot_L",
-   "cloud__Star",
-   "cloud__Arm_R",
-   "cloud__Hand_R",
-   "cloud__Thumb_R",
-   "cloud__Arm_L",
-   "cloud__Hand_L",
-   "cloud__Thumb_L",
-   "cloud__Head"
-  ],
-  "arms": [
-   "cloud__Arm_R",
-   "cloud__Arm_L"
-  ],
-  "legs": [
-   "cloud__Leg_R",
-   "cloud__Leg_L"
-  ],
-  "tris": 45680,
-  "kb": 129
+  "height": 2.303,
+  "rig": true,
+  "holds": false,
+  "tris": 37398,
+  "kb": 179
  },
  "hexa": {
   "height": 2.183,
