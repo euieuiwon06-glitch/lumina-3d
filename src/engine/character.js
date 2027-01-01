@@ -1,5 +1,6 @@
-// 캐릭터모델링.blend에서 내보낸 루미 6종. 리그가 없어 파츠(팔·다리 회전축)를 직접 움직여 걷기·인사를 연출한다.
+// 루미 6종. 세 종은 캐릭터모델링.blend의 파츠(팔·다리 회전축)를, 재모델링한 flame·flower·crystal은 뼈대를 움직여 걷기·인사를 연출한다.
 import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 import { BASE, gltfLoader } from './world.js';
 
@@ -8,6 +9,39 @@ export const CHARACTER_IDS = ['flame', 'flower', 'crystal', 'vine', 'cloud', 'he
 export const CHARACTER_HEIGHT = 1.15;
 
 const templates = new Map();
+
+// 재모델링한 루미의 재질(tools/blender/export_rigged.py): 정점 색 = 바탕색, uv.x = 물들임(1 몸 / 0.5 고정 / 0 가슴 빛·불꽃), 1-uv.y = 스스로 빛나는 정도
+const DEFAULT_BODY = new THREE.Color('#F7E6D6');
+const DEFAULT_CHEST = '#FFB98A';
+function rigMaterial(src) {
+  const m = src.clone();
+  const glint = /flame_eye/.test(src.name); // 눈동자 반짝임(꽃은 정점 색에 들어 있다)
+  m.toneMapped = false;
+  const u = { uBody: { value: new THREE.Color(1, 1, 1) }, uChest: { value: new THREE.Color(1, 1, 1) }, uChestOn: { value: 0 } };
+  m.userData = { lumi: u };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vLumi;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLumi = uv;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vLumi;\nuniform vec3 uBody;\nuniform vec3 uChest;\nuniform float uChestOn;')
+      .replace(
+        '#include <color_fragment>',
+        `vec3 lumiBase = vColor.rgb;
+        float lumiTint = vLumi.x * 2.0 - 1.0;
+        lumiBase = mix(lumiBase, lumiBase * uBody, max(lumiTint, 0.0));
+        lumiBase = mix(lumiBase, uChest * (0.55 + 0.6 * dot(lumiBase, vec3(0.2126, 0.7152, 0.0722))), max(-lumiTint, 0.0) * uChestOn);
+        diffuseColor.rgb *= lumiBase;`,
+      )
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        // 반투명한 살결처럼 그늘이 탁해지지 않게 바탕을 조금 띄운다
+        totalEmissiveRadiance += lumiBase * (1.0 - vLumi.y + 0.16);
+        ${glint ? 'totalEmissiveRadiance += vec3(0.85) * smoothstep(0.955, 0.985, dot(normal, normalize(vec3(-0.3, 0.5, 0.81))));' : ''}`);
+  };
+  m.customProgramCacheKey = () => `lumi-rig${glint ? '-glint' : ''}`;
+  return m;
+}
 
 export async function loadCharacters(ids = CHARACTER_IDS) {
   const meta = await fetch(`${BASE}characters/characters.json`).then((r) => r.json());
@@ -19,7 +53,7 @@ export async function loadCharacters(ids = CHARACTER_IDS) {
         if (!o.isMesh) return;
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.toneMapped = false;
       });
-      templates.set(id, { scene: gltf.scene, height: meta[id]?.height ?? 2.2 });
+      templates.set(id, { scene: gltf.scene, height: meta[id]?.height ?? 2.2, meta: meta[id] ?? {} });
     }),
   );
 }
@@ -39,6 +73,25 @@ function blobShadowTexture() {
   return t;
 }
 let shadowTex = null;
+/** 손 위에 뜬 수정의 빛무리 */
+function gemHalo(size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(250,236,255,0.6)');
+  grad.addColorStop(0.45, 'rgba(244,226,255,0.2)');
+  grad.addColorStop(1, 'rgba(240,220,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  haloTex ??= new THREE.CanvasTexture(c);
+  haloTex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, toneMapped: false }));
+  s.scale.setScalar(size);
+  s.raycast = () => {};
+  return s;
+}
+let haloTex = null;
 // 바닥에서 그림자를 띄우는 높이. 돌 질감처럼 GPU에서 지면을 솟게 하는 장면은 그만큼 올린다
 let shadowBase = 0.02;
 export function setShadowBase(v) {
@@ -98,7 +151,9 @@ export class Character {
     this.id = id;
     this.object = new THREE.Group();
     this.object.name = `char:${id}`;
-    this.model = tpl.scene.clone(true);
+    this.meta = tpl.meta;
+    this.rig = !!tpl.meta.rig;
+    this.model = this.rig ? cloneSkinned(tpl.scene) : tpl.scene.clone(true);
     const s = height / tpl.height;
     this.model.scale.setScalar(s);
     this.baseScale = this.model.scale.clone();
@@ -119,7 +174,10 @@ export class Character {
     this.legs = [];
     this.floaters = [];
     this.body = [];
-    this.model.traverse((o) => {
+    this.fires = [];
+    this.petals = [];
+    if (this.rig) this.setupRig();
+    else this.model.traverse((o) => {
       const role = o.name.split('__')[1] ?? '';
       if (/^Arm/.test(role)) this.arms.push({ o, rest: o.quaternion.clone(), side: this.arms.length % 2 ? -1 : 1 });
       else if (/^Leg/.test(role)) this.legs.push({ o, rest: o.quaternion.clone(), side: this.legs.length % 2 ? -1 : 1 });
@@ -139,10 +197,126 @@ export class Character {
     this._axisZ = new THREE.Vector3(0, 0, 1);
   }
 
+  /** 뼈대 캐릭터: 모델 기준 축(x 좌우, z 앞)을 뼈의 로컬 축으로 바꿔 둔다 */
+  setupRig() {
+    this.model.updateMatrixWorld(true);
+    const inv = this.model.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const meshes = [];
+    this.model.traverse((o) => {
+      if (o.isMesh) {
+        meshes.push(o);
+        return;
+      }
+      if (!o.isBone) return;
+      const role = o.name.split('__')[1] ?? '';
+      const toLocal = inv.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion())).invert();
+      const axis = (x, y, z) => new THREE.Vector3(x, y, z).normalize().applyQuaternion(toLocal);
+      const side = role.endsWith('_R') ? 1 : -1;
+      const b = { o, rest: o.quaternion.clone(), side, ax: axis(1, 0, 0), az: axis(0, 0, 1) };
+      if (/^Arm/.test(role)) {
+        // 팔이 비스듬히 벌어져 있어, 앞뒤로 흔들리는 축은 팔 방향에 수직으로 잡는다
+        b.ax = axis(0.41, -0.91 * side, 0);
+        if (!this.meta.holds && role !== this.meta.holdArm) this.arms.push(b);
+      } else if (/^Leg/.test(role)) this.legs.push(b);
+      else if (/^Fire/.test(role)) this.fires.push(b);
+      else if (/^Petal/.test(role)) this.petals.push(b);
+      else if (role === 'Head') this.head = b;
+      else if (role === 'Gem') {
+        this.gem = { o, rest: o.position.clone(), up: new THREE.Vector3(0, 1, 0).applyQuaternion(inv.clone().multiply(o.parent.getWorldQuaternion(new THREE.Quaternion())).invert()) };
+        const halo = gemHalo(0.34);
+        halo.position.y = 0.055;
+        o.add(halo);
+      }
+    });
+    this.arms.sort((a, b) => b.side - a.side); // 오른팔로 인사
+    for (const o of meshes) {
+      o.material = rigMaterial(o.material);
+      o.castShadow = false;
+      o.userData.character = this.id;
+      o.frustumCulled = false; // 뼈를 움직이면 경계가 달라진다
+      o.raycast = () => {}; // 뼈대 메시 검사는 무거워, 클릭은 아래 투명 덩어리로 받는다
+    }
+    const h = this.meta.height;
+    const hit = new THREE.Mesh(new THREE.CapsuleGeometry(h * 0.24, h * 0.5, 4, 10), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.y = h * 0.5;
+    hit.userData.character = this.id;
+    this.model.add(hit);
+  }
+
+  /** 뼈대 캐릭터의 색·심볼·장식 */
+  applyRigProfile({ body, chest, chestHex, symbol, accessory }) {
+    const { meta } = this;
+    const ratio = new THREE.Color(body.r / DEFAULT_BODY.r, body.g / DEFAULT_BODY.g, body.b / DEFAULT_BODY.b);
+    this.model.traverse((o) => {
+      const u = o.material?.userData?.lumi;
+      if (!u) return;
+      u.uBody.value.copy(ratio);
+      u.uChest.value.copy(chest);
+      u.uChestOn.value = chestHex.toUpperCase() === DEFAULT_CHEST ? 0 : 1; // 기본 살구빛이면 원래 불꽃색
+    });
+    const add = (o, parent = this.model) => {
+      parent.add(o);
+      this.decor.push(o);
+    };
+    // 물방울은 가슴의 빛 자체가 심볼이다
+    if (meta.chest && symbol && symbol !== 'drop') this.addSymbol(symbol, chest, meta.chestSize, new THREE.Vector3(meta.chest[0], meta.chest[1], meta.chest[2] + 0.015));
+    if (meta.neck && (accessory === 'scarf' || accessory === 'petalScarf')) this.addScarf(accessory, new THREE.Vector3(...meta.neck), meta.neckR);
+    if (meta.wrist && accessory === 'bracelet') {
+      const { bone, pos, dir, r } = meta.wrist;
+      const band = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.24, 10, 28), new THREE.MeshStandardMaterial({ color: chest, emissive: chest, emissiveIntensity: 0.4, toneMapped: false }));
+      band.position.set(...pos);
+      band.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...dir).normalize());
+      add(band);
+      this.model.updateMatrixWorld(true);
+      this.model.getObjectByName(`${this.id}__${bone}`)?.attach(band); // 팔 흔들림을 따라간다
+    }
+  }
+
+  addSymbol(symbol, chest, size, pos) {
+    const plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(size, size),
+      new THREE.MeshBasicMaterial({ map: symbolTexture(symbol), color: chest, transparent: true, depthWrite: false, toneMapped: false }),
+    );
+    plane.position.copy(pos);
+    plane.renderOrder = 3;
+    this.model.add(plane);
+    this.decor.push(plane);
+  }
+
+  addScarf(accessory, c, r) {
+    const scarfMat = new THREE.MeshStandardMaterial({ color: accessory === 'petalScarf' ? '#FFC4D6' : '#FFD0A9', roughness: 0.7, toneMapped: false });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.26, 12, 32), scarfMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(c.x, c.y, c.z);
+    this.model.add(ring);
+    this.decor.push(ring);
+    const tail = new THREE.Mesh(new THREE.CapsuleGeometry(r * 0.22, r * 0.7, 4, 8), scarfMat);
+    tail.position.set(c.x + r * 0.5, c.y - r * 0.55, c.z + r * 0.85);
+    tail.rotation.z = 0.3;
+    this.model.add(tail);
+    this.decor.push(tail);
+    if (accessory === 'petalScarf') {
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const petal = new THREE.Mesh(new THREE.SphereGeometry(r * 0.22, 10, 8), new THREE.MeshStandardMaterial({ color: '#FFF0C9', toneMapped: false }));
+        petal.scale.set(1, 0.5, 1.4);
+        petal.position.set(c.x + Math.cos(a) * r, c.y + r * 0.12, c.z + Math.sin(a) * r);
+        this.model.add(petal);
+        this.decor.push(petal);
+      }
+    }
+  }
+
   /** 내 모습 만들기: 몸 색·가슴 빛·심볼·장식 (재질은 이 캐릭터 전용으로 복제) */
   applyProfile({ bodyHex, chestHex, symbol, accessory }) {
     const body = new THREE.Color(bodyHex);
     const chest = new THREE.Color(chestHex);
+    if (this.rig) {
+      for (const d of this.decor ?? []) d.removeFromParent();
+      this.decor = [];
+      this.applyRigProfile({ body, chest, chestHex, symbol, accessory });
+      return;
+    }
     this.model.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(this.model.matrixWorld).invert();
     let torsoBox = null;
@@ -185,41 +359,14 @@ export class Character {
     if (torsoBox && symbol) {
       const c = torsoBox.getCenter(new THREE.Vector3());
       const size = torsoBox.getSize(new THREE.Vector3());
-      const plane = new THREE.Mesh(
-        new THREE.PlaneGeometry(size.x * 0.34, size.x * 0.34),
-        new THREE.MeshBasicMaterial({ map: symbolTexture(symbol), color: chest, transparent: true, depthWrite: false, toneMapped: false }),
-      );
-      plane.position.set(c.x, c.y + size.y * 0.08, torsoBox.max.z + 0.02);
-      plane.renderOrder = 3;
-      this.model.add(plane);
-      this.decor.push(plane);
+      this.addSymbol(symbol, chest, size.x * 0.34, new THREE.Vector3(c.x, c.y + size.y * 0.08, torsoBox.max.z + 0.02));
     }
     if (torsoBox && (accessory === 'scarf' || accessory === 'petalScarf')) {
       const size = torsoBox.getSize(new THREE.Vector3());
       const c = torsoBox.getCenter(new THREE.Vector3());
       const neckY = headBox ? Math.max(torsoBox.max.y - size.y * 0.08, Math.min(torsoBox.max.y, headBox.min.y + 0.05)) : torsoBox.max.y;
       const r = Math.max(size.x, size.z) * 0.42;
-      const scarfMat = new THREE.MeshStandardMaterial({ color: accessory === 'petalScarf' ? '#FFC4D6' : '#FFD0A9', roughness: 0.7, toneMapped: false });
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.26, 12, 32), scarfMat);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(c.x, neckY, c.z);
-      this.model.add(ring);
-      this.decor.push(ring);
-      const tail = new THREE.Mesh(new THREE.CapsuleGeometry(r * 0.22, r * 0.7, 4, 8), scarfMat);
-      tail.position.set(c.x + r * 0.5, neckY - r * 0.55, c.z + r * 0.85);
-      tail.rotation.z = 0.3;
-      this.model.add(tail);
-      this.decor.push(tail);
-      if (accessory === 'petalScarf') {
-        for (let i = 0; i < 5; i++) {
-          const a = (i / 5) * Math.PI * 2;
-          const petal = new THREE.Mesh(new THREE.SphereGeometry(r * 0.22, 10, 8), new THREE.MeshStandardMaterial({ color: '#FFF0C9', toneMapped: false }));
-          petal.scale.set(1, 0.5, 1.4);
-          petal.position.set(c.x + Math.cos(a) * r, neckY + r * 0.12, c.z + Math.sin(a) * r);
-          this.model.add(petal);
-          this.decor.push(petal);
-        }
-      }
+      this.addScarf(accessory, new THREE.Vector3(c.x, neckY, c.z), r);
     }
     if (accessory === 'bracelet' && handPos) {
       const s = handPos.box.getSize(new THREE.Vector3());
@@ -265,6 +412,22 @@ export class Character {
     if (landed) this.squash = 1;
   }
 
+  /** 불꽃 끝·꽃잎·고개의 살랑임. 씨앗을 든 꽃은 손 대신 고개와 꽃잎으로 인사한다 */
+  swayRig(time, w, air) {
+    const turn = (b, x, z) => {
+      this._q.setFromAxisAngle(b.ax, x);
+      b.o.quaternion.copy(b.rest).multiply(this._q).multiply((this._q2 ??= new THREE.Quaternion()).setFromAxisAngle(b.az, z));
+    };
+    this.fires.forEach((b, i) => {
+      const k = 0.035 + 0.03 * i;
+      turn(b, Math.sin(time * 2.3 - i * 0.8) * k * 0.6 - w * 0.07 + air * 0.08, Math.sin(time * 3.1 - i * 0.9) * k);
+    });
+    const hello = this.meta.holds && this.wave > 0 ? Math.min(1, this.wave * 2, (1.6 - this.wave) * 4) : 0;
+    this.petals.forEach((b, i) => turn(b, Math.sin(time * 1.9 + i * 1.3) * 0.025 - w * 0.04 - air * 0.08, Math.sin(time * 12 + i) * 0.05 * hello));
+    if (this.gem) this.gem.o.position.copy(this.gem.rest).addScaledVector(this.gem.up, Math.sin(time * 2) * 0.022 + 0.012);
+    if (this.head) turn(this.head, Math.sin(time * 1.6) * 0.012, Math.sin(this.phase) * 0.03 * w + Math.sin(time * 5) * 0.13 * hello);
+  }
+
   /** speed: 초당 이동 거리(m) */
   update(dt, speed = 0, time = performance.now() / 1000) {
     let d = this.targetYaw - this.yaw;
@@ -283,7 +446,7 @@ export class Character {
 
     for (const L of this.legs) {
       // 공중에서는 두 다리를 살짝 모아 접는다
-      this._q.setFromAxisAngle(this._axisX, swing * 0.55 * w * L.side - air * 0.45);
+      this._q.setFromAxisAngle(L.ax ?? this._axisX, swing * 0.55 * w * L.side - air * 0.45);
       L.o.quaternion.copy(L.rest).multiply(this._q);
     }
     this.wave = Math.max(0, this.wave - dt);
@@ -292,17 +455,20 @@ export class Character {
       if (this.wave > 0 && i === 0) {
         // 첫 번째 팔로 손 흔들기
         const k = Math.min(1, this.wave * 2, (1.6 - this.wave) * 4);
-        this._q.setFromAxisAngle(this._axisZ, Math.sin(time * 14) * 0.35 * k);
+        // 뼈대 캐릭터는 팔이 내려가 있어 들어 올린 채 흔든다
+        if (this.rig) this._q.setFromAxisAngle(A.az, -A.side * (0.55 + Math.sin(time * 11) * 0.2) * k);
+        else this._q.setFromAxisAngle(this._axisZ, Math.sin(time * 14) * 0.35 * k);
         A.o.quaternion.copy(A.rest).multiply(this._q);
         return;
       }
       // 서 있을 때는 숨 쉬듯 살짝
       angle += Math.sin(time * 2 + i) * 0.04 * (1 - w);
-      this._q.setFromAxisAngle(this._axisX, angle);
+      this._q.setFromAxisAngle(A.ax ?? this._axisX, angle);
       // 공중에서는 팔을 양옆 위로 벌린다
-      if (air > 0.01) A.o.quaternion.copy(A.rest).multiply(this._q.multiply(new THREE.Quaternion().setFromAxisAngle(this._axisZ, -A.side * air * 0.9)));
+      if (air > 0.01) A.o.quaternion.copy(A.rest).multiply(this._q.multiply(new THREE.Quaternion().setFromAxisAngle(A.az ?? this._axisZ, -A.side * air * (this.rig ? 0.6 : 0.9))));
       else A.o.quaternion.copy(A.rest).multiply(this._q);
     });
+    if (this.rig) this.swayRig(time, w, air);
     // 몸 튕김·기울임(착지 순간 살짝 눌렸다 펴짐)
     this.model.position.y = Math.abs(Math.sin(this.phase)) * 0.05 * w + Math.sin(time * 2.1 + this.phase * 0.1) * 0.008 * (1 - w);
     this.model.rotation.x = 0.08 * w;

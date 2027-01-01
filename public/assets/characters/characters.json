@@ -1,99 +1,51 @@
 {
  "flame": {
-  "height": 2.315,
-  "parts": [
-   "flame__Head",
-   "flame__Torso",
-   "flame__Leg_R",
-   "flame__Foot_R",
-   "flame__Leg_L",
-   "flame__Foot_L",
-   "flame__Arm_Wave",
-   "flame__Arm_Down",
-   "flame__Hand_Wave",
-   "flame__Thumb_Wave",
-   "flame__Hand_Down",
-   "flame__Thumb_Down",
-   "flame__Flame",
-   "flame__Seed",
-   "flame__Eye_R",
-   "flame__Eye_L"
+  "height": 2.3,
+  "rig": true,
+  "holds": false,
+  "chest": [
+   0.0,
+   0.43,
+   0.2821
   ],
-  "arms": [
-   "flame__Arm_Wave",
-   "flame__Arm_Down"
+  "chestSize": 0.22,
+  "neck": [
+   0.0,
+   0.645,
+   0.0
   ],
-  "legs": [
-   "flame__Leg_R",
-   "flame__Leg_L"
-  ],
-  "tris": 46316,
-  "kb": 130
+  "neckR": 0.2393,
+  "wrist": {
+   "bone": "Arm_L",
+   "pos": [
+    0.342,
+    0.5152,
+    0.0105
+   ],
+   "dir": [
+    0.9101,
+    -0.4063,
+    0.0813
+   ],
+   "r": 0.0892
+  },
+  "tris": 26900,
+  "kb": 111
  },
  "flower": {
-  "height": 2.258,
-  "parts": [
-   "flower__Face",
-   "flower__Petal_0",
-   "flower__Petal_1",
-   "flower__Petal_2",
-   "flower__Petal_3",
-   "flower__Petal_4",
-   "flower__Petal_5",
-   "flower__Eye_R",
-   "flower__Eye_L",
-   "flower__Torso",
-   "flower__Leg_R",
-   "flower__Foot_R",
-   "flower__Leg_L",
-   "flower__Foot_L",
-   "flower__Arm_R",
-   "flower__Hand_R",
-   "flower__Arm_L",
-   "flower__Hand_L",
-   "flower__Seed"
-  ],
-  "arms": [
-   "flower__Arm_R",
-   "flower__Arm_L"
-  ],
-  "legs": [
-   "flower__Leg_R",
-   "flower__Leg_L"
-  ],
-  "tris": 53224,
-  "kb": 148
+  "height": 2.306,
+  "rig": true,
+  "holds": true,
+  "tris": 48399,
+  "kb": 175
  },
  "crystal": {
-  "height": 2.167,
-  "parts": [
-   "crystal__Head",
-   "crystal__Eye_R",
-   "crystal__Eye_L",
-   "crystal__Torso",
-   "crystal__Leg_R",
-   "crystal__Foot_R",
-   "crystal__Leg_L",
-   "crystal__Foot_L",
-   "crystal__Sash",
-   "crystal__Floating_Gem",
-   "crystal__Arm_Up",
-   "crystal__Hand_Up",
-   "crystal__Thumb_Up",
-   "crystal__Arm_Down",
-   "crystal__Hand_Down",
-   "crystal__Hand_Down_Thumb"
-  ],
-  "arms": [
-   "crystal__Arm_Up",
-   "crystal__Arm_Down"
-  ],
-  "legs": [
-   "crystal__Leg_R",
-   "crystal__Leg_L"
-  ],
-  "tris": 41406,
-  "kb": 122
+  "height": 2.124,
+  "rig": true,
+  "holds": false,
+  "holdArm": "Arm_L",
+  "tris": 36968,
+  "kb": 176
  },
  "vine": {
   "height": 2.286,
