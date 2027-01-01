@@ -19,7 +19,7 @@ export const SCENE_FILES = {
   walkway: '03_tentacle_walkway/LUMINA_03_tentacle_walkway.blend',
   overlook: '04_navigation_overlook/LUMINA_04_navigation_overlook.blend',
   nursery: '05_seed_nursery/LUMINA_05_seed_nursery.blend',
-  solar: '06_solar_garden/LUMINA_06_solar_garden.blend',
+  solar: '06_solar_garden/v3_디테일/LUMINA_06_solar_garden_v3_게임용.blend',
   twilight: '07_twilight_confluence/LUMINA_07_twilight_confluence.blend',
   ice: '08_ice_nebula_clean/LUMINA_08_ice_nebula_clean.blend',
 };

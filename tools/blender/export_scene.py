@@ -34,7 +34,9 @@ CONFIG = {
     'overlook':  dict(far=['ENV_우주_행성_Space'], walk=['ENV_테라스_Walkable', 'ENV_항해정원_NavigationGarden']),
     'nursery':   dict(far=[], walk=['ENV_바닥_Walkable']),
     'solar':     dict(far=['ENV_구름바다_CloudSea', 'ENV_먼섬_DistantIslands', 'ENV_하늘_행성_태양_Sky'],
-                      walk=['ENV_대지선반_Walkable', 'ENV_길_Path']),
+                      walk=['ENV_대지_Terrain'],
+                      # v3: 전용 준비(solar_v3.py), 고해상도로 구운 뒤 줄이는 지형, 파노라마를 찍는 자리(정원 쪽 기준 시점)
+                      hook='solar_v3', heavy={'Terrain_Sculpted'}, pano_at=(0.0, 0.0, 5.2)),
     # rough: (요철을 줄 재질, 진폭 m). 표면을 실제로 울퉁불퉁하게 만들지만 Draco 압축이
     # 크게 나빠진다 — 같은 조건에서 GLB가 진폭 0m 4.1MB, 2cm 14.8MB, 5cm 15.6MB로
     # 진폭과 거의 무관하게 +11MB 늘었다(면의 규칙성이 깨지는 것 자체가 원인).
@@ -128,7 +130,7 @@ def prepare_meshes(far):
         me.calc_loop_triangles()
         n = len(me.loop_triangles)
         ev.to_mesh_clear()
-        if n > MAX_TRIS_PER_OBJECT:
+        if n > MAX_TRIS_PER_OBJECT and o.name not in cfg.get('heavy', ()):
             m = o.modifiers.new('WebDecimate', 'DECIMATE')
             m.ratio = MAX_TRIS_PER_OBJECT / n
             m.use_collapse_triangulate = True
@@ -248,6 +250,7 @@ def build_grid(objs, walk_colls, starts):
     zs = [v.z for v in wv]
     x0, x1, y0, y1 = min(xs) - 0.5, max(xs) + 0.5, min(ys) - 0.5, max(ys) + 0.5
     ztop = max(zs) + 3
+    zbot = min(zs) - 1
     W = int((x1 - x0) / GRID_CELL) + 1
     H = int((y1 - y0) / GRID_CELL) + 1
     LAYERS = 3
@@ -263,7 +266,7 @@ def build_grid(objs, walk_colls, starts):
             x = x0 + i * GRID_CELL
             origin = Vector((x, y, ztop))
             found = []
-            dist_left = ztop - (min(zs) - 1)
+            dist_left = ztop - zbot
             guard = 0
             while guard < 12:
                 guard += 1
@@ -353,6 +356,9 @@ for o in bpy.data.objects:
     if o.type == 'EMPTY' and any(c.name == 'NAV_동선표시' for c in o.users_collection):
         nav_b[o.name] = tuple(o.matrix_world.translation)
 
+hook = __import__(cfg['hook']) if cfg.get('hook') else None
+if hook:
+    hook.prepare(scene, log, pano_only='--no-glb' in FLAGS and '--no-grid' in FLAGS)
 objs = prepare_meshes(cfg['far'])
 
 if '--no-grid' not in FLAGS:
@@ -362,7 +368,10 @@ if '--no-grid' not in FLAGS:
 json_path = os.path.join(OUT, f'{SID}.json')
 if '--no-grid' in FLAGS and os.path.exists(json_path):
     with open(json_path, encoding='utf-8') as f:
-        meta['grid'] = json.load(f).get('grid')
+        prev = json.load(f)
+    meta['grid'] = prev.get('grid')
+    if '--no-glb' in FLAGS and prev.get('baked'):
+        meta['baked'] = prev['baked']
 with open(json_path, 'w', encoding='utf-8') as f:
     json.dump(meta, f, ensure_ascii=False)
 log('JSON', json_path)
@@ -379,6 +388,8 @@ if '--no-glb' not in FLAGS:
         baker.bake_vertex_colors([o for o in objs if o.type in ('MESH', 'CURVE')], scene, log,
                                  samples=int(os.environ.get('LUMINA_BAKE_SAMPLES', '128')),
                                  rough=cfg.get('rough'))
+        if hook:
+            hook.finish(objs, scene, log)
         # 정점 색 = 블렌더 뷰 변환을 거친 표시 색
         meta['baked'] = dict(display=True, view=scene.view_settings.view_transform, look=scene.view_settings.look)
         with open(json_path, 'w', encoding='utf-8') as f:
@@ -387,6 +398,6 @@ if '--no-glb' not in FLAGS:
 
 if '--no-pano' not in FLAGS:
     start = nav_b.get('PLAYER_START') or next((v for k, v in nav_b.items() if k.startswith('ENTRY_')), (0, 0, 0))
-    render_pano(set(cfg['far']), Vector((start[0], start[1], start[2] + 1.6)))
+    render_pano(set(cfg['far']), Vector(cfg.get('pano_at') or (start[0], start[1], start[2] + 1.6)))
 
 log('완료')

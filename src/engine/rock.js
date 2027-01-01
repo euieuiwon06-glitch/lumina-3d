@@ -47,7 +47,8 @@ export function applyRock(material, { amp = 0.05, shade = 0.12, grain = 0.14, gr
       )
       .replace(
         '#include <project_vertex>',
-        `{
+        `vec4 mvPosition; // 안개(fog_vertex)도 쓰므로 블록 밖에 둔다
+        {
           vec4 rkW = modelMatrix * vec4(transformed, 1.0);
           vec3 rkN = normalize(mat3(modelMatrix) * normal);
           vec3 rkO = rockField(rkW.xyz);
@@ -55,7 +56,7 @@ export function applyRock(material, { amp = 0.05, shade = 0.12, grain = 0.14, gr
           // 법선 방향으로 솟은 곳(+)·꺼진 곳(-)
           vRockH = dot(rkO, rkN);
           vRockWorld = rkW.xyz;
-          vec4 mvPosition = viewMatrix * rkW;
+          mvPosition = viewMatrix * rkW;
           gl_Position = projectionMatrix * mvPosition;
         }`,
       );

@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-mesh-bvh';
 
 import { decodeGrid } from './walkgrid.js';
+import { applyCloudSea } from './cloudsea.js';
 import { applyRock } from './rock.js';
 import { createWaterMaterial } from './water.js';
 
@@ -60,7 +61,18 @@ export const LOOK = {
     saturation: 1.45,
     grade: { saturation: 1.6, gain: 1.16, lift: [0.03, 0.02, 0.06], sky: { saturation: 1.45, gain: 1.1, lift: [0.02, 0.01, 0.05] } },
   },
-  solar: { env: 0.6, lights: 1.0, exposure: 0.8, sun: 1.0, saturation: 1.2 },
+  // 태양 정원 v3: 거리 안개(굽지 않고 실시간), 절벽 아래는 구름바다 파노라마로 스며들게, 잎 군락은 카메라 충돌에서 뺀다
+  solar: {
+    env: 0.6,
+    lights: 1.0,
+    exposure: 0.8,
+    sun: 1.0,
+    saturation: 1.2,
+    fog: { color: '#E6C6E2', near: 25, far: 220 },
+    cloudSea: { top: -0.6, bottom: -4.6 },
+    rock: { mats: ['M_Sandstone'], amp: 0, shade: 0, grain: 0.1 },
+    noCollide: /^(Patch|IslePlants|Foreground_Clump|SunSeedFlower_.*_Leaves)/,
+  },
   // 황혼 합류지: 매끈하게 떨어지던 테라스·둔덕에 돌 질감(요철·굴곡 음영·잔 알갱이, src/engine/rock.js)
   twilight: {
     env: 0.7,
@@ -151,6 +163,7 @@ export class World {
     this.envRT = this.pmrem.fromEquirectangular(pano);
     this.scene.environment = this.envRT.texture;
     this.scene.environmentIntensity = look.env;
+    this.scene.fog = look.fog ? new THREE.Fog(look.fog.color, look.fog.near, look.fog.far) : null;
     // PMREM(+X 가운데) ↔ 블렌더 파노라마(-Z 가운데) 맞춤
     this.scene.environmentRotation.set(0, Math.PI / 2, 0);
 
@@ -197,6 +210,7 @@ export class World {
           });
           b.name = m.name;
           if (look.grade) gradeMaterial(b, look.grade);
+          if (look.cloudSea) applyCloudSea(b, pano, look.cloudSea);
           if (look.rock?.mats.includes(m.name)) applyRock(b, look.rock);
           m.dispose();
           return b;
@@ -224,7 +238,7 @@ export class World {
       const opaque = mats.every((m) => !m.transparent);
       o.geometry.computeBoundingSphere();
       // 퀘스트로 움직이는 조각(Quest_*)은 카메라 충돌에서 뺀다
-      if (opaque && !o.name.startsWith('Quest_') && o.geometry.boundingSphere.radius * Math.max(...o.getWorldScale(new THREE.Vector3()).toArray()) > 1.2) {
+      if (opaque && !o.name.startsWith('Quest_') && !look.noCollide?.test(o.parent?.name ?? '') && !look.noCollide?.test(o.name) && o.geometry.boundingSphere.radius * Math.max(...o.getWorldScale(new THREE.Vector3()).toArray()) > 1.2) {
         o.geometry.computeBoundsTree();
         this.colliders.push(o);
       }

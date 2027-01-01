@@ -1239,7 +1239,7 @@ async function boot() {
     let pose;
     const saved = state.positions[id];
     if (state.arrival) pose = arrivalPose(state.arrival);
-    else if (saved) pose = { pos: snapToGrid(V3(saved.x, saved.y, saved.z)), yaw: saved.yaw };
+    else if (saved) pose = { pos: snapToGrid(V3(saved.x, saved.y, saved.z), 12), yaw: saved.yaw }; // 지형이 바뀐 장면의 옛 저장도 길 위로
     else pose = arrivalPose(info.start);
     actors.player.position.copy(pose.pos);
     actors.player.groundY = pose.pos.y;
