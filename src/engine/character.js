@@ -1,4 +1,4 @@
-// 루미 6종. 두 종은 캐릭터모델링.blend의 파츠(팔·다리 회전축)를, 재모델링한 flame·flower·crystal·cloud는 뼈대를 움직여 걷기·인사를 연출한다.
+// 루미 6종. hexa는 캐릭터모델링.blend의 파츠(팔·다리 회전축)를, 재모델링한 flame·flower·crystal·cloud·vine은 뼈대를 움직여 걷기·인사를 연출한다.
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -18,7 +18,7 @@ function rigMaterial(src) {
   const m = src.clone();
   const glint = /flame_eye/.test(src.name); // 눈동자 반짝임(꽃은 정점 색에 들어 있다)
   m.toneMapped = false;
-  const u = { uBody: { value: new THREE.Color(1, 1, 1) }, uChest: { value: new THREE.Color(1, 1, 1) }, uChestOn: { value: 0 } };
+  const u = { uBody: { value: new THREE.Color(1, 1, 1) }, uChest: { value: new THREE.Color(1, 1, 1) }, uChestOn: { value: 0 }, uHideMark: { value: 0 } };
   m.userData = { lumi: u };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -26,10 +26,11 @@ function rigMaterial(src) {
       .replace('#include <common>', '#include <common>\nvarying vec2 vLumi;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLumi = uv;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vLumi;\nuniform vec3 uBody;\nuniform vec3 uChest;\nuniform float uChestOn;')
+      .replace('#include <common>', '#include <common>\nvarying vec2 vLumi;\nuniform vec3 uBody;\nuniform vec3 uChest;\nuniform float uChestOn;\nuniform float uHideMark;')
       .replace(
         '#include <color_fragment>',
-        `vec3 lumiBase = vColor.rgb;
+        `if (uHideMark > 0.5 && vLumi.x < 0.02) discard; // 다른 심볼을 고르면 가슴의 8자 빛을 감춘다
+        vec3 lumiBase = vColor.rgb;
         float lumiTint = vLumi.x * 2.0 - 1.0;
         lumiBase = mix(lumiBase, lumiBase * uBody, max(lumiTint, 0.0));
         lumiBase = mix(lumiBase, uChest * (0.55 + 0.6 * dot(lumiBase, vec3(0.2126, 0.7152, 0.0722))), max(-lumiTint, 0.0) * uChestOn);
@@ -177,6 +178,7 @@ export class Character {
     this.body = [];
     this.fires = [];
     this.petals = [];
+    this.curls = [];
     if (this.rig) this.setupRig();
     else this.model.traverse((o) => {
       const role = o.name.split('__')[1] ?? '';
@@ -221,6 +223,7 @@ export class Character {
       } else if (/^Leg/.test(role)) this.legs.push(b);
       else if (/^Fire/.test(role)) this.fires.push(b);
       else if (/^Petal/.test(role)) this.petals.push(b);
+      else if (/^Curl/.test(role)) this.curls.push({ ...b, chain: role[5] === 'B' ? 1 : 0, step: Number(role.at(-1)) - 1 });
       else if (role === 'Head') this.head = b;
       else if (role === 'Gem') {
         this.gem = { o, rest: o.position.clone(), up: new THREE.Vector3(0, 1, 0).applyQuaternion(inv.clone().multiply(o.parent.getWorldQuaternion(new THREE.Quaternion())).invert()) };
@@ -247,12 +250,15 @@ export class Character {
   /** 뼈대 캐릭터의 색·심볼·장식 */
   applyRigProfile({ body, chest, chestHex, symbol, accessory }) {
     const { meta } = this;
-    const ratio = new THREE.Color(body.r / DEFAULT_BODY.r, body.g / DEFAULT_BODY.g, body.b / DEFAULT_BODY.b);
+    // 몸이 원래 크림색이 아닌 캐릭터(덩굴)는 제 바탕색을 기준으로 물들이고, 제 색을 고르면 원래 모습 그대로 둔다
+    const from = meta.bodyBase ? new THREE.Color(meta.bodyBase) : DEFAULT_BODY;
+    const ratio = meta.bodyOwn && body.equals(new THREE.Color(meta.bodyOwn)) ? new THREE.Color(1, 1, 1) : new THREE.Color(body.r / from.r, body.g / from.g, body.b / from.b);
     this.model.traverse((o) => {
       const u = o.material?.userData?.lumi;
       if (!u) return;
       u.uBody.value.copy(ratio);
       u.uChest.value.copy(chest);
+      u.uHideMark.value = meta.mark && symbol && symbol !== 'drop' ? 1 : 0;
       u.uChestOn.value = chestHex.toUpperCase() === DEFAULT_CHEST ? 0 : 1; // 기본 살구빛이면 원래 불꽃색
     });
     const add = (o, parent = this.model) => {
@@ -423,6 +429,12 @@ export class Character {
       const k = 0.035 + 0.03 * i;
       turn(b, Math.sin(time * 2.3 - i * 0.8) * k * 0.6 - w * 0.07 + air * 0.08, Math.sin(time * 3.1 - i * 0.9) * k);
     });
+    // 덩굴은 끝으로 갈수록 조금 더 크게, 물결처럼 따라온다
+    for (const b of this.curls) {
+      const k = 0.022 + 0.014 * b.step;
+      const ph = b.step * 0.75 + b.chain * 1.4;
+      turn(b, Math.sin(time * 1.7 - ph) * k - w * 0.03 + air * 0.05, Math.sin(time * 2.2 - ph) * k * 0.7 + Math.sin(this.phase - ph) * 0.02 * w);
+    }
     const hello = this.meta.holds && this.wave > 0 ? Math.min(1, this.wave * 2, (1.6 - this.wave) * 4) : 0;
     this.petals.forEach((b, i) => turn(b, Math.sin(time * 1.9 + i * 1.3) * 0.025 - w * 0.04 - air * 0.08, Math.sin(time * 12 + i) * 0.05 * hello));
     if (this.gem) this.gem.o.position.copy(this.gem.rest).addScaledVector(this.gem.up, Math.sin(time * 2) * 0.022 + 0.012);
@@ -451,13 +463,14 @@ export class Character {
       L.o.quaternion.copy(L.rest).multiply(this._q);
     }
     this.wave = Math.max(0, this.wave - dt);
+    const armLift = this.meta.lift ?? 1; // 머리가 크고 낮은 캐릭터는 팔을 덜 든다
     this.arms.forEach((A, i) => {
       let angle = -swing * 0.45 * w * A.side;
       if (this.wave > 0 && i === 0) {
         // 첫 번째 팔로 손 흔들기
         const k = Math.min(1, this.wave * 2, (1.6 - this.wave) * 4);
         // 뼈대 캐릭터는 팔이 내려가 있어 들어 올린 채 흔든다
-        if (this.rig) this._q.setFromAxisAngle(A.az, -A.side * (0.55 + Math.sin(time * 11) * 0.2) * k);
+        if (this.rig) this._q.setFromAxisAngle(A.az, -A.side * (0.55 + Math.sin(time * 11) * 0.2) * k * armLift);
         else this._q.setFromAxisAngle(this._axisZ, Math.sin(time * 14) * 0.35 * k);
         A.o.quaternion.copy(A.rest).multiply(this._q);
         return;
@@ -466,7 +479,7 @@ export class Character {
       angle += Math.sin(time * 2 + i) * 0.04 * (1 - w);
       this._q.setFromAxisAngle(A.ax ?? this._axisX, angle);
       // 공중에서는 팔을 양옆 위로 벌린다
-      if (air > 0.01) A.o.quaternion.copy(A.rest).multiply(this._q.multiply(new THREE.Quaternion().setFromAxisAngle(A.az ?? this._axisZ, -A.side * air * (this.rig ? 0.6 : 0.9))));
+      if (air > 0.01) A.o.quaternion.copy(A.rest).multiply(this._q.multiply(new THREE.Quaternion().setFromAxisAngle(A.az ?? this._axisZ, -A.side * air * (this.rig ? 0.6 * armLift : 0.9))));
       else A.o.quaternion.copy(A.rest).multiply(this._q);
     });
     if (this.rig) this.swayRig(time, w, air);

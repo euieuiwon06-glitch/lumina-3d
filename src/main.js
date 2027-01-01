@@ -310,6 +310,9 @@ async function boot() {
     },
     // 내 모습 만들기
     pick(key, value) {
+      // 몸 색을 따로 고르지 않았다면, 기본형을 바꿀 때 그 모델의 원래 색으로 맞춘다
+      const own = (id) => byId(BASES, id)?.body ?? 'cream';
+      if (key === 'base' && creatorDraft.body === own(creatorDraft.base)) creatorDraft = { ...creatorDraft, body: own(value) };
       creatorDraft = { ...creatorDraft, [key]: value };
       creator.update({ ...creatorDraft }, state.unlocks);
       if (key !== 'name') preview.setCharacter(byId(BASES, creatorDraft.base).model, profileLook(creatorDraft));

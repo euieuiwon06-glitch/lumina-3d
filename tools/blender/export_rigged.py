@@ -3,6 +3,7 @@
 #   blender -b flower_v2.blend --python export_rigged.py -- flower <characters 폴더> [초상.png 가로 세로]
 #   blender -b crystal_v2.blend --python export_rigged.py -- crystal <characters 폴더> [초상.png 가로 세로]
 #   blender -b cloud_v2.blend  --python export_rigged.py -- cloud  <characters 폴더> [초상.png 가로 세로]
+#   blender -b vine_v2.blend   --python export_rigged.py -- vine   <characters 폴더> [초상.png 가로 세로]
 # 게임 재질은 정점 값으로 만든다(텍스처 없음):
 #   COLOR_0 = 바탕색,  UV.x = 물들임 표시(1 몸 / 0.5 고정 / 0 가슴 빛·불꽃),  UV.y = 스스로 빛나는 정도
 # 원본 .blend는 저장하지 않는다.
@@ -39,7 +40,7 @@ if port:
     sc.render.film_transparent = True
     sc.render.image_settings.color_mode = 'RGBA'
     bpy.data.objects['Backdrop'].visible_camera = False
-    rig.rotation_euler[2] = np.radians(24 if cid == 'crystal' else -14)
+    rig.rotation_euler[2] = np.radians({'crystal': 24, 'vine': 16}.get(cid, -14))
     cam = sc.camera
     vl.update()
     pts = np.array([rig.matrix_world @ v.co for o in parts for v in o.data.vertices])
@@ -64,6 +65,9 @@ if cid == 'crystal':
     TRIS = {'Head': 14000, 'Torso': 6000, 'Sash': 5000, 'Arm': 3000, 'EyeShine': 300, 'EyeGlint': 300, 'Eye': 1400, 'Mouth': 400, 'Gem': 1568}
 if cid == 'cloud':
     TRIS = {'Head': 14000, 'Torso': 6000, 'Arm': 2400, 'Leg': 1800, 'Star': 5000, 'Eye': 1800, 'Mouth': 400}
+
+if cid == 'vine':
+    TRIS = {'Vine_Head': 16000, 'Vine_Body': 4500, 'Vine_Arm': 2400, 'Vine_Leg': 2200, 'Vine_Eye': 1800, 'Vine_Mouth': 400, 'Vine_Mark8': 1400}
 
 
 def attr(o, name):
@@ -162,6 +166,25 @@ for o in parts:
             tint = 1 - np.clip((base[:, 0] - base[:, 1] - .2) * 3, 0, 1)  # 볼터치 = 고정
         elif nm == 'Star':
             tint = -np.ones(n)
+    elif cid == 'vine':
+        v = o.data.color_attributes.get('Col')                   # 덩굴 보라·볼터치·손발끝 분홍이 정점 색에 이미 들어 있다
+        if v:
+            c = np.empty(n * 4, np.float32)
+            v.data.foreach_get('color', c)
+            base = c.reshape(-1, 4)[:, :3].astype(float)
+            tint = np.clip((base[:, 1] - np.maximum(base[:, 0], base[:, 2])) / .13, 0, 1)  # 민트인 곳만 몸 색을 따르고 나머지는 고정
+            mixed = np.clip((base[:, 1] - base[:, 0] + .46) / .9, 0, 1)                    # 볼터치·손발끝: 민트가 섞인 만큼만 따른다
+            w_ = np.clip((base[:, 1] - base[:, 2]) / .05, 0, 1)                            # 보라 덩굴은 제외
+            tint = tint + (mixed - tint) * w_
+            z = np.array([q.co.z for q in o.data.vertices])
+            k = np.clip((1.3 - z) / .6, 0, 1) if nm == 'Vine_Head' else np.full(n, .5)   # 아래를 향한 면이 탁해지지 않게
+            emit = base * (.30 * k * k * (3 - 2 * k))[:, None]
+            g = attr(o, 'Glow')
+            if g is not None:
+                emit = emit + g[:, None] * lin(120, 190, 255) * .35
+        elif 'Mark8' in nm:
+            base = np.tile(lin(236, 246, 255), (n, 1))
+            tint, emit = -np.ones(n), base * .6
     if 'Eye' in nm or 'Mouth' in nm:
         tint = np.zeros(n)
     # 빛을 '바탕색 × 세기'로 환산하고, 색이 다른 나머지는 바탕색에 더한다
@@ -226,6 +249,15 @@ if cid == 'flame':
 if cid == 'crystal':
     meta.update(holdArm='Arm_L')                                 # 수정을 든 팔은 흔들지 않는다
 
+if cid == 'vine':
+    S = 2.30 / 1713                                              # build_vine.py의 단위
+    bv = np.array([v.co for v in bpy.data.objects['Vine_Body'].data.vertices])
+    f = bv[(np.abs(bv[:, 0]) < .05) & (np.abs(bv[:, 2] - 455 * S) < .05)]
+    A, B = Vector((84, 28, 498)) * S, Vector((232, 52, 404)) * S
+    meta.update(chest=three((0, f[:, 1].min(), 455 * S)), chestSize=.15, mark=True, bodyBase='#98E0C0', bodyOwn='#BFE8D6', lift=.55,
+                neck=three((0, 4 * S, 497 * S)), neckR=round(98 * S, 4),
+                wrist=dict(bone='Arm_L', pos=three(A.lerp(B, .62)), dir=three((B - A).normalized()), r=round(66 * S, 4)))
+
 # ---------------------------------------------------------------- 재질 2개(몸 / 눈)로 합치기
 def game_mat(name, rough):
     m = bpy.data.materials.new(name)
@@ -251,7 +283,7 @@ bpy.ops.object.join()
 main.name = main.data.name = f'{cid}__Body'
 for bn in rig.data.bones:
     old = bn.name
-    bn.name = f'{cid}__' + {'Seed': 'Held'}.get(old, old.replace('Flame_', 'Fire_'))
+    bn.name = f'{cid}__' + {'Seed': 'Held'}.get(old, old.replace('Flame_', 'Fire_').replace('Vine_', 'Curl_'))
 groups = {g.name for g in main.vertex_groups}
 assert groups <= {b.name for b in rig.data.bones}, groups
 rig.name = f'Lumi_{cid}'

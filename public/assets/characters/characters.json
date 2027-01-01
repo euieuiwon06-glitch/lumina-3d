@@ -48,36 +48,41 @@
   "kb": 176
  },
  "vine": {
-  "height": 2.286,
-  "parts": [
-   "vine__Head",
-   "vine__Eye_R",
-   "vine__Eye_L",
-   "vine__Curl",
-   "vine__Torso",
-   "vine__Leg_Back",
-   "vine__Foot_Back",
-   "vine__Ankle_Back",
-   "vine__Leg_Front",
-   "vine__Foot_Front",
-   "vine__Ankle_Front",
-   "vine__Arm_L",
-   "vine__Hand_L",
-   "vine__Wrist_L",
-   "vine__Arm_R",
-   "vine__Hand_R",
-   "vine__Wrist_R"
+  "height": 2.371,
+  "rig": true,
+  "holds": false,
+  "chest": [
+   0.0,
+   0.6109,
+   0.1598
   ],
-  "arms": [
-   "vine__Arm_L",
-   "vine__Arm_R"
+  "chestSize": 0.15,
+  "mark": true,
+  "bodyBase": "#98E0C0",
+  "bodyOwn": "#BFE8D6",
+  "lift": 0.55,
+  "neck": [
+   0.0,
+   0.6673,
+   -0.0054
   ],
-  "legs": [
-   "vine__Leg_Back",
-   "vine__Leg_Front"
-  ],
-  "tris": 35380,
-  "kb": 105
+  "neckR": 0.1316,
+  "wrist": {
+   "bone": "Arm_L",
+   "pos": [
+    0.236,
+    0.5904,
+    -0.0576
+   ],
+   "dir": [
+    0.8363,
+    -0.5312,
+    -0.1356
+   ],
+   "r": 0.0886
+  },
+  "tris": 35100,
+  "kb": 173
  },
  "cloud": {
   "height": 2.303,

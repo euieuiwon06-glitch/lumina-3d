@@ -89,10 +89,10 @@ export const REPLY_SPOTS = [
 
 // ------------------------------------------------------------------ 내 모습 만들기
 
-/** 기본형: 능력 차이 없음. model은 캐릭터모델링.blend의 루미 */
+/** 기본형: 능력 차이 없음. model은 루미 모델, body는 그 모델의 원래 몸 색(없으면 크림) */
 export const BASES = [
   { id: 'ember', label: '불씨형', model: 'flame', desc: '둥근 머리 위 작은 불꽃이 숨 쉬듯 부풀어요' },
-  { id: 'sprout', label: '새싹형', model: 'vine', desc: '머리 위 말린 새싹이 천천히 흔들려요' },
+  { id: 'sprout', label: '새싹형', model: 'vine', body: 'mint', desc: '머리 위 말린 새싹이 천천히 흔들려요' },
   { id: 'crystal', label: '결정형', model: 'hexa', desc: '부드러운 결정 머리 속 빛이 은은하게 반짝여요' },
 ];
 
